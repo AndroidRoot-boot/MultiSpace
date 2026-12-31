@@ -131,7 +131,7 @@ app.post("/auth/check", (req, res) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-pool.query("SELECT 1").then(() => {
+pool.query("CREATE TABLE IF NOT EXISTS owner_email_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0)").then(() => {
   app.listen(port, "0.0.0.0", () => console.log("MultiSpace auth listening on", port));
 }).catch(error => {
   console.error("Database connection failed:", error.message);
