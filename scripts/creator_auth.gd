@@ -1,7 +1,7 @@
 extends Node
 
 signal verified
-const BASE_URL := "https://SET-RENDER-SERVICE-URL-HERE"
+const BASE_URL := "https://multispace-owner-auth.onrender.com"
 const OWNER_EMAIL := "alechandr2018vlg@gmail.com"
 var http: HTTPRequest
 var dialog: ConfirmationDialog
