@@ -20,3 +20,13 @@ Start command: npm start (working directory: server).
 ## Status
 
 The API source is ready but is not deployed. It cannot send email until hosting, PostgreSQL and SMTP credentials are configured. The Godot client must call these HTTPS endpoints and validate/store the returned token before enabling the rainbow creator tag. A local creator_verified boolean is not a security check.
+
+## Render Blueprint
+
+A Render Blueprint is included at the repository root (`render.yaml`). Open the repository in Render Blueprint deployment and create the service/database. Render will generate TOKEN_SECRET and ask you to enter OWNER_EMAIL plus the SMTP settings as secret environment values. Do not paste SMTP passwords into GitHub files or chat.
+
+The included free database is suitable only for a temporary test; free database availability and expiry are controlled by Render. For long-term creator access, choose a persistent database plan or a managed PostgreSQL provider and keep backups.
+
+After deployment, copy the public HTTPS service URL and replace AUTH_BASE_URL in `scripts/creator_auth.gd` with that URL. Commit the change and wait for the Android APK workflow. The in-game **Вход создателя** button (or `/creator_login` in chat) then requests and verifies the email code.
+
+SMTP credentials are not supplied by this repository. If using Gmail SMTP, create and use an app password through the account's security settings; never use the normal account password.
