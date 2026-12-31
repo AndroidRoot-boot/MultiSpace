@@ -459,7 +459,8 @@ func _on_creator_verified() -> void:
     if is_instance_valid(chat_log):
         chat_log.append_text("\\n[color=lightgreen]Создатель подтверждён! Теперь доступен радужный тег.[/color]")
 
-func _parse_tag_color(value: String) -> Array:    var key := value.to_lower()
+func _parse_tag_color(value: String) -> Array:
+    var key := value.to_lower()
     var colors := {
         "white": Color.WHITE, "белый": Color.WHITE,
         "red": Color("#ff5555"), "красный": Color("#ff5555"),
