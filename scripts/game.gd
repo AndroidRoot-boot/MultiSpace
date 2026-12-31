@@ -2,6 +2,7 @@ extends Node3D
 
 const STORE = preload("res://scripts/world_store.gd")
 const UNIT := 2.0
+const CREATOR_AUTH = preload("res://scripts/creator_auth.gd")
 
 var world_root: Node3D
 var player: CharacterBody3D
@@ -20,12 +21,16 @@ var player_tag := ""
 var player_tag_color := Color.WHITE
 var tag_label: Label3D
 var creator_verified := false
+var creator_auth: Node
 var rainbow_time := 0.0
 
 func _ready() -> void:
     STORE.ensure_dirs()
     world_root = Node3D.new()
     add_child(world_root)
+    creator_auth = CREATOR_AUTH.new()
+    add_child(creator_auth)
+    creator_auth.verified.connect(_on_creator_verified)
     show_menu()
 
 func clear_ui() -> void:
@@ -118,6 +123,19 @@ func show_menu() -> void:
     create.custom_minimum_size = Vector2(190, 52)
     create.pressed.connect(create_world_dialog)
     root.add_child(create)
+
+    var creator_login := Button.new()
+    creator_login.text = "Вход создателя"
+    creator_login.anchor_left = 1.0
+    creator_login.anchor_right = 1.0
+    creator_login.anchor_top = 1.0
+    creator_login.anchor_bottom = 1.0
+    creator_login.offset_left = -190
+    creator_login.offset_right = -20
+    creator_login.offset_top = -70
+    creator_login.offset_bottom = -18
+    creator_login.pressed.connect(_open_creator_login)
+    root.add_child(creator_login)
 
 func _set_category(value: String) -> void:
     category = value
@@ -369,7 +387,8 @@ func toggle_commands() -> void:
     var entries := [
         ["/help", "Показать список команд"],
         ["/set_tag [player] [tag] [Color]", "Установить цветной тег игроку"],
-        ["/clear_tag [player]", "Убрать тег игрока"]
+        ["/clear_tag [player]", "Убрать тег игрока"],
+        ["/creator_login", "Подтвердить аккаунт создателя"]
     ]
     for item in entries:
         var line := Label.new()
@@ -390,6 +409,9 @@ func _send_chat(raw_text: String) -> void:
 func run_command(command: String) -> void:
     var parts := command.split(" ", false, 3)
     var cmd := str(parts[0]).to_lower()
+    if cmd == "/creator_login":
+        _open_creator_login()
+        return
     if cmd == "/help":
         chat_log.append_text("\n[color=lightblue]Команды: /set_tag [player] [tag] [Color], /clear_tag [player][/color]")
         return
@@ -426,8 +448,15 @@ func run_command(command: String) -> void:
         return
     chat_log.append_text("\n[color=orange]Неизвестная команда. Напиши /help.[/color]")
 
-func _parse_tag_color(value: String) -> Array:
-    var key := value.to_lower()
+func _open_creator_login() -> void:
+    creator_auth.open_dialog(ui)
+
+func _on_creator_verified() -> void:
+    creator_verified = true
+    if is_instance_valid(chat_log):
+        chat_log.append_text("\\n[color=lightgreen]Создатель подтверждён! Теперь доступен радужный тег.[/color]")
+
+func _parse_tag_color(value: String) -> Array:    var key := value.to_lower()
     var colors := {
         "white": Color.WHITE, "белый": Color.WHITE,
         "red": Color("#ff5555"), "красный": Color("#ff5555"),
