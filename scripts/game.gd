@@ -19,9 +19,10 @@ var chat_input: LineEdit
 var command_panel: PanelContainer
 var player_tag := ""
 var player_tag_color := Color.WHITE
+var player_tag_rainbow := false
 var tag_label: Label3D
 var creator_verified := false
-var creator_auth: Node
+var creator_auth
 var rainbow_time := 0.0
 
 func _ready() -> void:
@@ -433,6 +434,7 @@ func run_command(command: String) -> void:
             return
         player_tag = str(parts[2]).replace("_", " ")
         player_tag_color = chosen[1]
+        player_tag_rainbow = color_text.to_lower() == "rainbow"
         tag_label.text = player_tag
         tag_label.modulate = player_tag_color
         tag_label.visible = not player_tag.is_empty()
@@ -441,6 +443,7 @@ func run_command(command: String) -> void:
     if cmd == "/clear_tag":
         if parts.size() < 2 or str(parts[1]).to_lower() in ["player", "игрок", "я", player.name.to_lower()]:
             player_tag = ""
+            player_tag_rainbow = false
             tag_label.visible = false
             chat_log.append_text("\n[color=lightgreen]Тег убран.[/color]")
         else:
@@ -482,7 +485,7 @@ func place_block() -> void:
     add_block(cell, mat(Color("#79ad50")))
 
 func _process(delta: float) -> void:
-    if creator_verified and player_tag.to_lower() != "" and is_instance_valid(tag_label):
+    if creator_verified and player_tag_rainbow and player_tag.to_lower() != "" and is_instance_valid(tag_label):
         rainbow_time = fposmod(rainbow_time + delta * 0.65, 1.0)
         tag_label.modulate = Color.from_hsv(rainbow_time, 0.9, 1.0)
 
