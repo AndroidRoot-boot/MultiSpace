@@ -1,6 +1,6 @@
 # MultiSpace creator email authentication
 
-This service sends a six-digit one-time code to the creator email configured on the server. Keep the email address, SMTP password, database URL and signing secret in the hosting dashboard only; never put them in the Android APK or Git repository.
+This service sends a six-digit one-time code to the creator email configured on the server. Email delivery uses the Resend HTTPS API. Keep the Resend API key, database URL and signing secret in the hosting dashboard only; never put them in the Android APK or Git repository.
 
 ## Endpoints
 
@@ -11,22 +11,24 @@ This service sends a six-digit one-time code to the creator email configured on 
 
 Codes expire after 10 minutes, are stored as HMAC hashes in PostgreSQL, and allow at most five guesses. Tokens expire after 30 days. Per-IP request throttles are in-memory and reset on restart.
 
-## Deploy
+## Resend setup
 
-Deploy this folder as a Node 20+ web service and attach PostgreSQL. Run server/schema.sql once. Set these environment variables in the hosting dashboard: DATABASE_URL, OWNER_EMAIL, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM and TOKEN_SECRET (at least 32 characters). Optional PGSSL=disable is for a trusted local database only.
+1. Create a Resend account and verify the account email.
+2. Create an API key in the Resend dashboard.
+3. For initial testing, set RESEND_FROM to MultiSpace <onboarding@resend.dev>. Resend's test sender can only deliver to the email address associated with the Resend account.
+4. To send to other addresses or use a branded sender, add and verify a domain in Resend, then set RESEND_FROM to an address at that verified domain.
+
+Do not paste the API key into GitHub, the APK, or chat. Add it only as a secret environment variable in Render.
+
+## Render environment variables
+
+Required: DATABASE_URL, OWNER_EMAIL, RESEND_API_KEY and TOKEN_SECRET (at least 32 characters).
+Optional: RESEND_FROM (defaults to MultiSpace <onboarding@resend.dev>) and PGSSL=disable for a trusted local database only.
 
 Start command: npm start (working directory: server).
 
-## Status
+The Render Blueprint is at the repository root. After updating it, sync the Blueprint or add RESEND_API_KEY manually in the service Environment settings. Remove the old SMTP_* variables after the new version is live.
 
-The API source is ready but is not deployed. It cannot send email until hosting, PostgreSQL and SMTP credentials are configured. The Godot client must call these HTTPS endpoints and validate/store the returned token before enabling the rainbow creator tag. A local creator_verified boolean is not a security check.
+The free database is suitable only for temporary testing; free database availability and expiry are controlled by Render. Keep backups for long-term use.
 
-## Render Blueprint
-
-A Render Blueprint is included at the repository root (`render.yaml`). Open the repository in Render Blueprint deployment and create the service/database. Render will generate TOKEN_SECRET and ask you to enter OWNER_EMAIL plus the SMTP settings as secret environment values. Do not paste SMTP passwords into GitHub files or chat.
-
-The included free database is suitable only for a temporary test; free database availability and expiry are controlled by Render. For long-term creator access, choose a persistent database plan or a managed PostgreSQL provider and keep backups.
-
-After deployment, copy the public HTTPS service URL and replace AUTH_BASE_URL in `scripts/creator_auth.gd` with that URL. Commit the change and wait for the Android APK workflow. The in-game **Вход создателя** button (or `/creator_login` in chat) then requests and verifies the email code.
-
-SMTP credentials are not supplied by this repository. If using Gmail SMTP, create and use an app password through the account's security settings; never use the normal account password.
+The Godot client calls the same HTTPS endpoints, so no client change is required for the email provider switch.
