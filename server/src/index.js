@@ -1,13 +1,12 @@
 const express = require("express");
 const crypto = require("node:crypto");
-const nodemailer = require("nodemailer");
 const { Pool } = require("pg");
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "8kb" }));
 
-const required = ["DATABASE_URL", "OWNER_EMAIL", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM", "TOKEN_SECRET"];
+const required = ["DATABASE_URL", "OWNER_EMAIL", "RESEND_API_KEY", "TOKEN_SECRET"];
 for (const name of required) {
   if (!process.env[name]) {
     console.error("Missing required environment variable:", name);
@@ -23,14 +22,9 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.PGSSL === "disable" ? false : { rejectUnauthorized: false }
 });
-const mailer = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT),
-  secure: Number(process.env.SMTP_PORT) === 465,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-});
 const ownerEmail = process.env.OWNER_EMAIL.trim().toLowerCase();
 const pepper = process.env.TOKEN_SECRET;
+const resendFrom = process.env.RESEND_FROM || "MultiSpace <onboarding@resend.dev>";
 const attempts = new Map();
 
 function hashCode(code) {
@@ -66,6 +60,28 @@ function rateAllowed(key, limit, windowMs) {
   return true;
 }
 
+async function sendOwnerCode(code) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + process.env.RESEND_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      from: resendFrom,
+      to: [ownerEmail],
+      subject: "Код подтверждения MultiSpace",
+      text: "Код подтверждения MultiSpace: " + code + "\n\nКод действует 10 минут. Никому его не сообщайте."
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = result.message || result.error || ("HTTP " + response.status);
+    throw new Error(String(message).slice(0, 300));
+  }
+  console.log("Resend accepted owner verification email:", result.id || "accepted");
+}
+
 app.get("/health", (_req, res) => res.json({ ok: true, service: "multispace-owner-auth" }));
 
 app.post("/auth/request-code", async (req, res) => {
@@ -85,16 +101,12 @@ app.post("/auth/request-code", async (req, res) => {
     [ownerEmail, hashCode(code), expiresAt]
   );
   try {
-    await mailer.sendMail({
-      from: process.env.SMTP_FROM, to: ownerEmail,
-      subject: "Код подтверждения MultiSpace",
-      text: "Код подтверждения MultiSpace: " + code + "\n\nКод действует 10 минут. Никому его не сообщайте."
-    });
+    await sendOwnerCode(code);
     return res.json({ ok: true, message: "Если адрес разрешён, код будет отправлен." });
   } catch (error) {
-    console.error("Mail delivery failed:", error.message);
+    console.error("Resend delivery failed:", error.message);
     await pool.query("DELETE FROM owner_email_codes WHERE email=$1", [ownerEmail]);
-    return res.status(503).json({ ok: false, error: "Не удалось отправить письмо. Попробуйте позже." });
+    return res.status(503).json({ ok: false, error: "Resend не смог отправить письмо. Проверьте настройки отправителя." });
   }
 });
 
