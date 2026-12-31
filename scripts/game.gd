@@ -19,6 +19,8 @@ var command_panel: PanelContainer
 var player_tag := ""
 var player_tag_color := Color.WHITE
 var tag_label: Label3D
+var creator_verified := false
+var rainbow_time := 0.0
 
 func _ready() -> void:
     STORE.ensure_dirs()
@@ -400,7 +402,10 @@ func run_command(command: String) -> void:
             chat_log.append_text("\n[color=orange]Игрок не найден: " + target.c_escape() + "[/color]")
             return
         var color_text := str(parts[3]).strip_edges()
-        var chosen := _parse_tag_color(color_text)
+        if color_text.to_lower() == "rainbow" and not creator_verified:
+            chat_log.append_text("\\n[color=orange]RAINBOW доступен только подтверждённому создателю MultiSpace.[/color]")
+            return
+        var chosen := [true, Color.WHITE] if color_text.to_lower() == "rainbow" else _parse_tag_color(color_text)
         if not chosen[0]:
             chat_log.append_text("\n[color=orange]Неизвестный цвет. Пример: gold, red, blue или #FFAA00[/color]")
             return
@@ -446,6 +451,11 @@ func place_block() -> void:
     var point := camera.global_position - camera.global_basis.z * 5.0
     var cell := Vector3(round(point.x / UNIT), round(point.y / UNIT), round(point.z / UNIT))
     add_block(cell, mat(Color("#79ad50")))
+
+func _process(delta: float) -> void:
+    if creator_verified and player_tag.to_lower() != "" and is_instance_valid(tag_label):
+        rainbow_time = fposmod(rainbow_time + delta * 0.65, 1.0)
+        tag_label.modulate = Color.from_hsv(rainbow_time, 0.9, 1.0)
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
